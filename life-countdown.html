@@ -1,0 +1,567 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>30歳までの残り時間</title>
+<style>
+  :root{
+    --bg:#0a0a0a;
+    --surface:#131313;
+    --surface-2:#191919;
+    --border:#2a2a28;
+    --border-soft:#1f1f1d;
+    --text:#f2f1ec;
+    --text-dim:#8c8a82;
+    --text-faint:#57554e;
+    --gold:#cba135;
+    --gold-dim:#8a7226;
+    --crimson:#8a2f3a;
+    --crimson-glow:#c14c5b;
+    --mono: 'SF Mono', 'JetBrains Mono', 'Roboto Mono', ui-monospace, Consolas, monospace;
+    --sans: -apple-system, 'Hiragino Sans', 'Yu Gothic', 'Segoe UI', Arial, sans-serif;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+  html,body{margin:0;padding:0;background:var(--bg);color:var(--text);font-family:var(--sans);}
+  body{
+    min-height:100vh;
+    padding:28px 16px 60px;
+    display:flex;
+    justify-content:center;
+    animation:fadeIn .6s ease;
+  }
+  @keyframes fadeIn{from{opacity:0;transform:translateY(6px);}to{opacity:1;transform:translateY(0);}}
+
+  .app{width:100%; max-width:480px; display:flex; flex-direction:column; gap:22px;}
+
+  /* ---------- header ---------- */
+  .eyebrow{
+    font-family:var(--mono);
+    font-size:11px;
+    letter-spacing:.22em;
+    color:var(--gold-dim);
+    text-transform:uppercase;
+    display:flex;
+    align-items:center;
+    gap:8px;
+  }
+  .eyebrow::before{content:'';width:6px;height:6px;border-radius:50%;background:var(--gold);box-shadow:0 0 8px var(--gold);animation:pulse 2s infinite;}
+  @keyframes pulse{0%,100%{opacity:1;}50%{opacity:.35;}}
+  h1{
+    margin:6px 0 0;
+    font-size:24px;
+    font-weight:600;
+    letter-spacing:.01em;
+    color:var(--text);
+  }
+  .header-row{display:flex; justify-content:space-between; align-items:flex-start;}
+  .settings-btn{
+    background:transparent;
+    border:1px solid var(--border);
+    color:var(--text-dim);
+    font-family:var(--mono);
+    font-size:11px;
+    letter-spacing:.05em;
+    padding:7px 12px;
+    border-radius:3px;
+    cursor:pointer;
+    white-space:nowrap;
+    margin-top:2px;
+  }
+  .settings-btn:active{background:var(--surface-2);}
+
+  /* ---------- countdown panel ---------- */
+  .panel{
+    background:var(--surface);
+    border:1px solid var(--border-soft);
+    border-radius:6px;
+    padding:20px 16px;
+    position:relative;
+  }
+  .panel-frame{position:relative;}
+  .panel-frame::before,.panel-frame::after,
+  .panel-frame .cbr,.panel-frame .cbl{display:none;}
+  .corner{position:absolute; width:10px; height:10px; border:1px solid var(--gold-dim); opacity:.5;}
+  .corner.tl{top:-1px;left:-1px;border-right:none;border-bottom:none;}
+  .corner.tr{top:-1px;right:-1px;border-left:none;border-bottom:none;}
+  .corner.bl{bottom:-1px;left:-1px;border-right:none;border-top:none;}
+  .corner.br{bottom:-1px;right:-1px;border-left:none;border-top:none;}
+
+  .cd-grid{
+    display:grid;
+    grid-template-columns:repeat(3,1fr);
+    gap:14px 8px;
+    text-align:center;
+  }
+  .cd-cell{display:flex; flex-direction:column; align-items:center; gap:4px;}
+  .cd-num{
+    font-family:var(--mono);
+    font-weight:700;
+    font-size:34px;
+    line-height:1;
+    color:var(--text);
+    letter-spacing:-.02em;
+    font-variant-numeric:tabular-nums;
+  }
+  .cd-num.accent{color:var(--gold);}
+  .cd-label{
+    font-family:var(--mono);
+    font-size:10px;
+    letter-spacing:.15em;
+    color:var(--text-faint);
+    text-transform:uppercase;
+  }
+  .cd-sec{position:relative;}
+  .cd-sec .cd-num{color:var(--crimson-glow); animation:tick 1s steps(1) infinite;}
+  @keyframes tick{0%{opacity:1;}50%{opacity:.55;}100%{opacity:1;}}
+
+  .divider{height:1px; background:linear-gradient(90deg,transparent,var(--border),transparent); margin:16px 0;}
+
+  .total-days{
+    display:flex;
+    justify-content:space-between;
+    align-items:baseline;
+    font-family:var(--mono);
+  }
+  .total-days .label{font-size:11px; letter-spacing:.1em; color:var(--text-dim);}
+  .total-days .value{font-size:22px; font-weight:700; color:var(--gold);}
+  .total-days .value span{font-size:12px; color:var(--text-dim); font-weight:400; margin-left:4px;}
+
+  .completed-msg{
+    text-align:center;
+    padding:30px 10px;
+    font-size:20px;
+    font-weight:700;
+    color:var(--gold);
+    letter-spacing:.02em;
+  }
+
+  /* ---------- progress ---------- */
+  .progress-head{display:flex; justify-content:space-between; align-items:baseline; margin-bottom:12px;}
+  .progress-pct{font-family:var(--mono); font-size:28px; font-weight:700; color:var(--text);}
+  .progress-pct span{color:var(--gold); }
+  .progress-sub{font-size:12px; color:var(--text-dim);}
+  .bar-track{
+    position:relative;
+    width:100%;
+    height:14px;
+    background:var(--surface-2);
+    border:1px solid var(--border);
+    border-radius:8px;
+    overflow:hidden;
+  }
+  .bar-fill{
+    height:100%;
+    background:linear-gradient(90deg, var(--gold-dim), var(--gold));
+    border-radius:8px 0 0 8px;
+    transition:width 1s cubic-bezier(.4,0,.2,1);
+    position:relative;
+  }
+  .bar-fill::after{
+    content:'';
+    position:absolute; right:0; top:0; bottom:0; width:2px;
+    background:#fff; opacity:.6; box-shadow:0 0 6px 1px var(--gold);
+  }
+  .bar-foot{display:flex; justify-content:space-between; margin-top:8px; font-family:var(--mono); font-size:10.5px; color:var(--text-faint); letter-spacing:.04em;}
+
+  /* ---------- calendar ---------- */
+  .cal-head{display:flex; justify-content:space-between; align-items:baseline; margin-bottom:4px;}
+  .cal-title{font-size:14px; font-weight:600; color:var(--text);}
+  .cal-stats{
+    display:flex; gap:16px; margin:10px 0 14px;
+    font-family:var(--mono); font-size:11px; color:var(--text-dim);
+  }
+  .cal-stats b{color:var(--text); font-size:13px; display:block; font-weight:700;}
+  .grid-wrap{
+    background:var(--surface-2);
+    border:1px solid var(--border);
+    border-radius:4px;
+    padding:8px;
+    max-height:280px;
+    overflow-y:auto;
+  }
+  .week-grid{
+    display:grid;
+    grid-template-columns:repeat(auto-fill, minmax(7px,1fr));
+    gap:2px;
+  }
+  .wk{
+    aspect-ratio:1/1;
+    border-radius:1px;
+    background:var(--border-soft);
+    cursor:pointer;
+  }
+  .wk.past{background:var(--gold-dim); opacity:.85;}
+  .wk.current{
+    background:var(--crimson-glow);
+    box-shadow:0 0 0 1px var(--crimson-glow), 0 0 6px 1px var(--crimson-glow);
+    animation:blink 1.2s ease-in-out infinite;
+  }
+  @keyframes blink{0%,100%{opacity:1;}50%{opacity:.4;}}
+  .wk.future{background:var(--border-soft);}
+
+  .legend{display:flex; gap:14px; margin-top:10px; font-size:10.5px; color:var(--text-dim); font-family:var(--mono);}
+  .legend span{display:inline-flex; align-items:center; gap:5px;}
+  .sw{width:8px; height:8px; border-radius:1px; display:inline-block;}
+  .sw.p{background:var(--gold-dim);}
+  .sw.c{background:var(--crimson-glow);}
+  .sw.f{background:var(--border-soft); border:1px solid var(--border);}
+
+  .tap-info{
+    margin-top:12px;
+    font-family:var(--mono);
+    font-size:12px;
+    color:var(--text);
+    background:var(--surface-2);
+    border:1px solid var(--border);
+    border-left:2px solid var(--gold);
+    padding:10px 12px;
+    border-radius:3px;
+    min-height:20px;
+    line-height:1.6;
+  }
+  .tap-info .muted{color:var(--text-faint);}
+
+  /* ---------- message ---------- */
+  .message-panel{
+    text-align:center;
+    padding:18px 10px;
+    border-top:1px solid var(--border-soft);
+    border-bottom:1px solid var(--border-soft);
+  }
+  .message-eyebrow{font-family:var(--mono); font-size:10px; letter-spacing:.2em; color:var(--text-faint); text-transform:uppercase; margin-bottom:8px;}
+  .message-text{font-size:15px; color:var(--text); font-weight:500; letter-spacing:.01em;}
+
+  /* ---------- settings ---------- */
+  .settings-panel{
+    background:var(--surface);
+    border:1px solid var(--border-soft);
+    border-radius:6px;
+    padding:18px 16px;
+    display:none;
+    flex-direction:column;
+    gap:12px;
+  }
+  .settings-panel.open{display:flex;}
+  .settings-panel label{font-family:var(--mono); font-size:11px; color:var(--text-dim); letter-spacing:.05em;}
+  .settings-panel input[type=date]{
+    background:var(--surface-2);
+    border:1px solid var(--border);
+    color:var(--text);
+    padding:10px;
+    border-radius:4px;
+    font-family:var(--mono);
+    font-size:14px;
+    width:100%;
+    color-scheme: dark;
+  }
+  .settings-row{display:flex; gap:10px;}
+  .btn{
+    flex:1;
+    padding:11px;
+    border-radius:4px;
+    border:1px solid var(--border);
+    background:var(--surface-2);
+    color:var(--text);
+    font-family:var(--sans);
+    font-size:13px;
+    font-weight:600;
+    cursor:pointer;
+  }
+  .btn.primary{background:var(--gold); border-color:var(--gold); color:#161200;}
+  .btn:active{transform:scale(.98);}
+  .settings-note{font-size:11px; color:var(--text-faint); line-height:1.5;}
+
+  footer.credit{text-align:center; font-size:10px; color:var(--text-faint); font-family:var(--mono); letter-spacing:.05em;}
+</style>
+</head>
+<body>
+<div class="app">
+
+  <div class="header-row">
+    <div>
+      <div class="eyebrow">LIFE COUNTDOWN</div>
+      <h1>30歳までの残り時間</h1>
+    </div>
+    <button class="settings-btn" id="settingsToggle">⚙ 設定</button>
+  </div>
+
+  <div class="settings-panel" id="settingsPanel">
+    <label for="birthInput">生年月日</label>
+    <input type="date" id="birthInput">
+    <div class="settings-row">
+      <button class="btn primary" id="saveBirth">保存</button>
+      <button class="btn" id="resetBirth">リセット</button>
+    </div>
+    <div class="settings-note">※ 設定はこのブラウザセッション中のみ保持されます（ページを完全に閉じると初期値に戻ります）。</div>
+  </div>
+
+  <div class="panel panel-frame" id="countdownPanel">
+    <span class="corner tl"></span><span class="corner tr"></span><span class="corner bl"></span><span class="corner br"></span>
+    <div id="countdownBody">
+      <div class="cd-grid">
+        <div class="cd-cell"><div class="cd-num" id="numY">--</div><div class="cd-label">年</div></div>
+        <div class="cd-cell"><div class="cd-num" id="numMo">--</div><div class="cd-label">ヶ月</div></div>
+        <div class="cd-cell"><div class="cd-num" id="numD">--</div><div class="cd-label">日</div></div>
+        <div class="cd-cell"><div class="cd-num" id="numH">--</div><div class="cd-label">時間</div></div>
+        <div class="cd-cell"><div class="cd-num" id="numMi">--</div><div class="cd-label">分</div></div>
+        <div class="cd-cell cd-sec"><div class="cd-num" id="numS">--</div><div class="cd-label">秒</div></div>
+      </div>
+      <div class="divider"></div>
+      <div class="total-days">
+        <div class="label">30歳までの残り合計日数</div>
+        <div class="value" id="totalDays">-- <span>日</span></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="progress-head">
+      <div class="progress-pct" id="progressPct">--.-<span>%</span></div>
+      <div class="progress-sub">経過</div>
+    </div>
+    <div class="bar-track"><div class="bar-fill" id="barFill" style="width:0%"></div></div>
+    <div class="bar-foot"><span id="progLeftLabel">0歳</span><span id="progRightLabel">30歳</span></div>
+  </div>
+
+  <div class="panel">
+    <div class="cal-head">
+      <div class="cal-title">週間ライフカレンダー</div>
+    </div>
+    <div class="cal-stats">
+      <div>経過週数<b id="elapsedWeeksNum">--</b></div>
+      <div>残り週数<b id="remainingWeeksNum">--</b></div>
+      <div>合計週数<b id="totalWeeksNum">--</b></div>
+    </div>
+    <div class="grid-wrap"><div class="week-grid" id="weekGrid"></div></div>
+    <div class="legend">
+      <span><i class="sw p"></i>経過</span>
+      <span><i class="sw c"></i>現在</span>
+      <span><i class="sw f"></i>残り</span>
+    </div>
+    <div class="tap-info" id="tapInfo"><span class="muted">マスをタップすると詳細が表示されます</span></div>
+  </div>
+
+  <div class="message-panel">
+    <div class="message-eyebrow">MESSAGE</div>
+    <div class="message-text" id="messageText"></div>
+  </div>
+
+  <footer class="credit">TIME IS FINITE — ACT NOW</footer>
+</div>
+
+<script>
+(function(){
+  const DAY = 86400000, WEEK = 7*DAY;
+  const DEFAULT_BIRTH = {y:2002, m:7, d:31}; // m: 1-indexed
+
+  let birth = {...DEFAULT_BIRTH};
+  let birthMs, targetMs, totalWeeks;
+  let lastElapsedWeeks = -1;
+
+  function recomputeDates(){
+    birthMs = Date.UTC(birth.y, birth.m-1, birth.d, 0,0,0);
+    targetMs = Date.UTC(birth.y+30, birth.m-1, birth.d, 0,0,0);
+    totalWeeks = Math.floor((targetMs - birthMs)/WEEK);
+  }
+  recomputeDates();
+
+  function nowJSTms(){
+    const d = new Date();
+    const utcMs = d.getTime() + d.getTimezoneOffset()*60000;
+    return utcMs + 9*60*60000;
+  }
+
+  function calendarDiff(nowMs, tgtMs){
+    const now = new Date(nowMs), target = new Date(tgtMs);
+    let years = target.getUTCFullYear() - now.getUTCFullYear();
+    let months = target.getUTCMonth() - now.getUTCMonth();
+    let days = target.getUTCDate() - now.getUTCDate();
+    let hours = target.getUTCHours() - now.getUTCHours();
+    let minutes = target.getUTCMinutes() - now.getUTCMinutes();
+    let seconds = target.getUTCSeconds() - now.getUTCSeconds();
+    if(seconds<0){seconds+=60;minutes--;}
+    if(minutes<0){minutes+=60;hours--;}
+    if(hours<0){hours+=24;days--;}
+    if(days<0){
+      const y = target.getUTCFullYear(), m = target.getUTCMonth();
+      const prevMonthLastDay = new Date(Date.UTC(y, m, 0)).getUTCDate();
+      days += prevMonthLastDay;
+      months--;
+    }
+    if(months<0){months+=12;years--;}
+    return {years,months,days,hours,minutes,seconds};
+  }
+
+  function ageYearsAt(dMs, bMs){
+    const d = new Date(dMs), b = new Date(bMs);
+    let years = d.getUTCFullYear() - b.getUTCFullYear();
+    const bM=b.getUTCMonth(), bD=b.getUTCDate(), dM=d.getUTCMonth(), dD=d.getUTCDate();
+    if(dM < bM || (dM===bM && dD < bD)) years--;
+    return years;
+  }
+  function lastBirthdayMs(dMs, bMs, years){
+    const b = new Date(bMs);
+    let y = b.getUTCFullYear()+years, m = b.getUTCMonth(), day = b.getUTCDate();
+    let ms = Date.UTC(y,m,day);
+    if(new Date(ms).getUTCMonth() !== m){ ms = Date.UTC(y, m+1, 0); }
+    return ms;
+  }
+  function fmtDateUTC(ms){
+    const d = new Date(ms);
+    return d.getUTCFullYear()+'/'+String(d.getUTCMonth()+1).padStart(2,'0')+'/'+String(d.getUTCDate()).padStart(2,'0');
+  }
+
+  const pad2 = n => String(n).padStart(2,'0');
+
+  const countdownBody = document.getElementById('countdownBody');
+  const numY=document.getElementById('numY'), numMo=document.getElementById('numMo'), numD=document.getElementById('numD'),
+        numH=document.getElementById('numH'), numMi=document.getElementById('numMi'), numS=document.getElementById('numS');
+  const totalDaysEl = document.getElementById('totalDays');
+  const progressPct = document.getElementById('progressPct');
+  const barFill = document.getElementById('barFill');
+  const elapsedWeeksNum = document.getElementById('elapsedWeeksNum');
+  const remainingWeeksNum = document.getElementById('remainingWeeksNum');
+  const totalWeeksNum = document.getElementById('totalWeeksNum');
+  const weekGrid = document.getElementById('weekGrid');
+  const tapInfo = document.getElementById('tapInfo');
+
+  function buildGrid(){
+    weekGrid.innerHTML = '';
+    const frag = document.createDocumentFragment();
+    for(let i=0;i<totalWeeks;i++){
+      const cell = document.createElement('div');
+      cell.className = 'wk future';
+      cell.dataset.idx = i;
+      frag.appendChild(cell);
+    }
+    weekGrid.appendChild(frag);
+    lastElapsedWeeks = -1;
+  }
+  buildGrid();
+
+  weekGrid.addEventListener('click', function(e){
+    const t = e.target;
+    if(!t.classList.contains('wk')) return;
+    const idx = parseInt(t.dataset.idx,10);
+    const weekStart = birthMs + idx*WEEK;
+    const weekEnd = weekStart + 6*DAY;
+    const age = ageYearsAt(weekStart, birthMs);
+    const lb = lastBirthdayMs(weekStart, birthMs, age);
+    const weekOfYear = Math.floor((weekStart - lb)/WEEK) + 1;
+    const isCurrent = idx === lastElapsedWeeks;
+    tapInfo.innerHTML = (isCurrent ? '<b style="color:var(--crimson-glow)">［現在］</b> ' : '') +
+      age + '歳 ' + weekOfYear + '週目　' +
+      '<span class="muted">(' + fmtDateUTC(weekStart) + ' 〜 ' + fmtDateUTC(weekEnd) + ')</span>';
+  });
+
+  function updateGridClasses(elapsedWeeks){
+    if(elapsedWeeks === lastElapsedWeeks) return;
+    const cells = weekGrid.children;
+    const from = Math.max(0, Math.min(lastElapsedWeeks, elapsedWeeks) - 1);
+    const to = Math.min(totalWeeks, Math.max(lastElapsedWeeks, elapsedWeeks) + 1);
+    for(let i=Math.max(0,from); i<to; i++){
+      const c = cells[i];
+      if(!c) continue;
+      c.classList.remove('past','current','future');
+      if(i < elapsedWeeks) c.classList.add('past');
+      else if(i === elapsedWeeks) c.classList.add('current');
+      else c.classList.add('future');
+    }
+    lastElapsedWeeks = elapsedWeeks;
+  }
+
+  const MESSAGES = [
+    '今日という1日を大切に。',
+    '30歳までに何を成し遂げる？',
+    '時間は有限。行動は今から。',
+    '残された時間をどう使うかは、自分で決められる。',
+    '未来を変えられるのは、今日の行動だけ。'
+  ];
+  document.getElementById('messageText').textContent = MESSAGES[Math.floor(Math.random()*MESSAGES.length)];
+
+  function render(){
+    const now = nowJSTms();
+
+    if(now >= targetMs){
+      countdownBody.innerHTML = '<div class="completed-msg">30歳を迎えました</div>';
+      progressPct.innerHTML = '100.0<span>%</span>';
+      barFill.style.width = '100%';
+      const totalW = totalWeeks;
+      elapsedWeeksNum.textContent = totalW;
+      remainingWeeksNum.textContent = 0;
+      totalWeeksNum.textContent = totalW;
+      updateGridClasses(totalW);
+      return;
+    }
+
+    const diff = calendarDiff(now, targetMs);
+    numY.textContent = diff.years;
+    numMo.textContent = diff.months;
+    numD.textContent = diff.days;
+    numH.textContent = pad2(diff.hours);
+    numMi.textContent = pad2(diff.minutes);
+    numS.textContent = pad2(diff.seconds);
+
+    const totalDaysRemaining = Math.ceil((targetMs - now)/DAY);
+    totalDaysEl.innerHTML = totalDaysRemaining.toLocaleString('ja-JP') + ' <span>日</span>';
+
+    const pct = Math.max(0, Math.min(100, ((now - birthMs)/(targetMs - birthMs))*100));
+    progressPct.innerHTML = pct.toFixed(1) + '<span>%</span>';
+    barFill.style.width = pct.toFixed(2) + '%';
+
+    const elapsedWeeks = Math.max(0, Math.min(totalWeeks, Math.floor((now - birthMs)/WEEK)));
+    elapsedWeeksNum.textContent = elapsedWeeks.toLocaleString('ja-JP');
+    remainingWeeksNum.textContent = (totalWeeks - elapsedWeeks).toLocaleString('ja-JP');
+    totalWeeksNum.textContent = totalWeeks.toLocaleString('ja-JP');
+
+    updateGridClasses(elapsedWeeks);
+  }
+
+  render();
+  setInterval(render, 1000);
+
+  // ---------- settings ----------
+  const settingsToggle = document.getElementById('settingsToggle');
+  const settingsPanel = document.getElementById('settingsPanel');
+  const birthInput = document.getElementById('birthInput');
+
+  function syncInput(){
+    birthInput.value = birth.y + '-' + pad2(birth.m) + '-' + pad2(birth.d);
+  }
+  syncInput();
+
+  settingsToggle.addEventListener('click', () => {
+    settingsPanel.classList.toggle('open');
+  });
+
+  document.getElementById('saveBirth').addEventListener('click', () => {
+    const val = birthInput.value;
+    if(!val) return;
+    const [y,m,d] = val.split('-').map(Number);
+    if(!y || !m || !d) return;
+    const testMs = Date.UTC(y,m-1,d);
+    if(new Date(testMs).getUTCMonth() !== m-1){
+      tapInfo.innerHTML = '<span style="color:var(--crimson-glow)">無効な日付です</span>';
+      return;
+    }
+    birth = {y,m,d};
+    recomputeDates();
+    buildGrid();
+    render();
+    tapInfo.innerHTML = '<span class="muted">生年月日を更新しました</span>';
+  });
+
+  document.getElementById('resetBirth').addEventListener('click', () => {
+    birth = {...DEFAULT_BIRTH};
+    recomputeDates();
+    syncInput();
+    buildGrid();
+    render();
+    tapInfo.innerHTML = '<span class="muted">初期値にリセットしました</span>';
+  });
+
+})();
+</script>
+</body>
+</html>
